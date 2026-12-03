@@ -130,11 +130,7 @@ async fn main() {
             // CPU
             sys.refresh_cpu();
             sys.refresh_memory();
-            let cpu_name = sys
-                .cpus()
-                .first()
-                .map(|c| c.brand().trim().to_string())
-                .unwrap_or_default();
+            let cpu_name = read_cpu_name(&sys);
             let cpu_global = sys.global_cpu_info().cpu_usage();
             let cpu_cores: Vec<CpuCoreInfo> = sys
                 .cpus()
@@ -189,6 +185,31 @@ async fn main() {
     let listener = tokio::net::TcpListener::bind(SERVER_ADDR).await.unwrap();
     println!("\n[!] Monitor ready! Open in browser: http://{}\n", SERVER_ADDR);
     axum::serve(listener, app).await.unwrap();
+}
+
+// Reads the CPU model name. sysinfo's brand is empty on some machines
+// (common on ARM and some VMs), so fall back to /proc/cpuinfo.
+fn read_cpu_name(sys: &System) -> String {
+    let from_sysinfo = sys
+        .cpus()
+        .first()
+        .map(|c| c.brand().trim().to_string())
+        .unwrap_or_default();
+
+    if !from_sysinfo.is_empty() {
+        return from_sysinfo;
+    }
+
+    std::fs::read_to_string("/proc/cpuinfo")
+        .ok()
+        .and_then(|info| {
+            info.lines()
+                .find(|l| l.starts_with("model name") || l.starts_with("Hardware"))
+                .and_then(|l| l.splitn(2, ':').nth(1))
+                .map(|v| v.trim().to_string())
+        })
+        .filter(|v| !v.is_empty())
+        .unwrap_or_else(|| "Unknown CPU".to_string())
 }
 
 // Home page
