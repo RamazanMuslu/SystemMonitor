@@ -19,7 +19,7 @@ use tokio::process::Command;
 use tokio::sync::broadcast;
 use tokio::time::sleep;
 
-const SERVER_ADDR: &str = "127.0.0.1:8844";
+const SERVER_ADDR: &str = "0.0.0.0:8844";
 
 #[derive(Serialize)]
 struct CpuCoreInfo {
@@ -47,6 +47,7 @@ struct GpuInfo {
 struct Payload {
     dl: f64,
     ul: f64,
+    cpu_name: String,
     cpu_global: f32,
     cpu_cores: Vec<CpuCoreInfo>,
     ram: RamInfo,
@@ -129,6 +130,11 @@ async fn main() {
             // CPU
             sys.refresh_cpu();
             sys.refresh_memory();
+            let cpu_name = sys
+                .cpus()
+                .first()
+                .map(|c| c.brand().trim().to_string())
+                .unwrap_or_default();
             let cpu_global = sys.global_cpu_info().cpu_usage();
             let cpu_cores: Vec<CpuCoreInfo> = sys
                 .cpus()
@@ -154,12 +160,13 @@ async fn main() {
                 },
             };
 
-            // GPU (nvidia-smi)
+            // GPU (vendor tools, first one that responds wins)
             let gpu = get_gpu_details().await;
 
             let payload = Payload {
                 dl,
                 ul,
+                cpu_name,
                 cpu_global,
                 cpu_cores,
                 ram,
@@ -266,8 +273,6 @@ async fn query_nvidia() -> Option<GpuInfo> {
     })
 }
 
-// AMD: rocm-smi (Linux)
-// Output is parsed from the --showuse and --showmeminfo vram flags.
 // AMD: rocm-smi (Linux)
 async fn query_amd() -> Option<GpuInfo> {
     let usage_out = Command::new("rocm-smi")

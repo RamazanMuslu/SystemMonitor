@@ -101,6 +101,22 @@ To remove the service:
 
 Both scripts ask for `sudo` when needed.
 
+## Updating
+
+After pulling new changes or updating the Rust toolchain, run:
+
+```bash
+./finish-upgrade.sh
+```
+
+This script:
+
+- Rebuilds the release binary
+- Re-applies the packet capture capabilities (they are removed on every rebuild)
+- Restarts the `system-monitor` service if it is installed
+
+Run it as a regular user. It asks for `sudo` only when needed.
+
 ## Configuration
 
 - **Port**: set in `src/main.rs` as `SERVER_ADDR` (default `127.0.0.1:8844`)

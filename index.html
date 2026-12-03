@@ -102,6 +102,13 @@
     font-variant-numeric: tabular-nums;
   }
 
+  .cpu-name {
+    font-size: 15px;
+    color: var(--muted);
+    margin-top: -6px;
+    overflow-wrap: anywhere;
+  }
+
   .value-row {
     display: flex;
     align-items: baseline;
@@ -282,6 +289,7 @@
         <span class="box-title cpu" data-i18n="cpuTitle">Processor (CPU)</span>
         <span class="box-sub" id="cpu-count">—</span>
       </div>
+      <div class="cpu-name" id="cpu-name">—</div>
       <div class="value-row">
         <div class="value"><span id="cpu-val">--</span><small>%</small></div>
       </div>
@@ -372,7 +380,7 @@
 <!-- Monitor logic: data, rendering, websocket -->
 <script>
   const STALE_MS = 5000;
-  const MAX = 1000;        // Network chart and bars scale: 0–1000 Mbps (Unit Mbps)
+  const MAX = 1000;        // Network chart and bars scale: 0–1000 Mbps
   const HISTORY = 60;      // Number of samples kept for the chart
 
   let lastDataAt = 0;
@@ -463,6 +471,8 @@
   }
 
   function renderHw(d) {
+    $("cpu-name").textContent = d.cpu_name || "—";
+
     const cpu = clamp(num(d.cpu_global));
     $("cpu-val").textContent = cpu.toFixed(1);
     setSlider($("cpu-bar"), cpu, "var(--cpu)");
@@ -477,11 +487,12 @@
     updateRamTotal();
     setSlider($("ram-bar"), ramP, "var(--ram)");
 
+    // GPU card is hidden when no supported GPU is reported
     const gpu = d.gpu || {};
     const gpuCard = $("gpu-card");
     const hasGpu = !!gpu.name && num(gpu.total_vram_mb) > 0;
 
-    gpuCard.style.display = hasGpu ? "block" : "none";
+    gpuCard.style.display = hasGpu ? "" : "none";
 
     if (hasGpu) {
       const gpuP = clamp(num(gpu.usage_percent));
@@ -703,7 +714,6 @@
         coreCount: "cores",
         gbTotal: "GB total",
         gbInUse: "GB in use",
-        noGpu: "No GPU found",
         vram: "VRAM",
         download: "Download",
         upload: "Upload",
@@ -733,7 +743,6 @@
         coreCount: "çekirdek",
         gbTotal: "GB toplam",
         gbInUse: "GB kullanılıyor",
-        noGpu: "GPU bulunamadı",
         vram: "VRAM",
         download: "İndirme",
         upload: "Yükleme",
@@ -783,7 +792,7 @@
       const opt = document.createElement("option");
       opt.value = code;
       opt.textContent =
-        LANGS[code].flag + " " + LANGS[cur].names[code] + " (" + LANGS[code].native + ")";
+        LANGS[code].flag + " | " + LANGS[cur].names[code] + " | (" + LANGS[code].native + ")";
       select.appendChild(opt);
     });
 
