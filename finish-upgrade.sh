@@ -20,6 +20,12 @@ if ! command -v cargo >/dev/null 2>&1; then
     exit 1
 fi
 
+# Proje klasörü veya target dizini root sahipliğindeyse otomatik düzelt
+if [[ ! -w "$PROJECT_DIR" ]] || [[ -d "${PROJECT_DIR}/target" && ! -w "${PROJECT_DIR}/target/release" ]]; then
+    echo "Fixing directory ownership for ${USER}..."
+    sudo chown -R "${USER}:${USER}" "$PROJECT_DIR"
+fi
+
 echo "Building release version..."
 cargo build --release --manifest-path "${PROJECT_DIR}/Cargo.toml"
 
