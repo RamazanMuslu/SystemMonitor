@@ -3,9 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="app-verify" content="systemmonitor-verify">
 <title>System Monitor</title>
 <style>
   :root {
+    --scale: 1.0;
     --bg: #070a0f;
     --box: #111822;
     --sub: #0b1119;
@@ -16,6 +18,7 @@
     --cpu: #60a5fa;
     --ram: #a78bfa;
     --gpu: #34d399;
+    --disk: #eab308;
     --dl: #22d3ee;
     --ul: #f97316;
     --warn: #f59e0b;
@@ -24,258 +27,347 @@
 
   * { box-sizing: border-box; margin: 0; padding: 0; }
 
+  html, body {
+    height: 100%;
+    width: 100%;
+    overflow: hidden;
+  }
+
   body {
+    width: calc(100vw / var(--scale));
+    height: calc(100vh / var(--scale));
+    transform: scale(var(--scale));
+    transform-origin: top left;
     background: var(--bg);
     color: var(--text);
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    min-height: 100vh;
-    padding: 14px 20px 64px;
+    padding: 6px 10px;
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    max-width: 1600px;
-    margin: 0 auto;
+    gap: 6px;
   }
 
+  /* HEADER */
   header {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    flex-wrap: wrap;
-    gap: 12px;
+    flex-shrink: 0;
+    gap: 8px;
   }
-  header h1 { font-size: 22px; font-weight: 700; }
+  header h1 { font-size: 16px; font-weight: 700; white-space: nowrap; }
   .status {
     display: flex;
     align-items: center;
-    gap: 10px;
-    font-size: 16px;
+    gap: 6px;
+    font-size: 12px;
     color: var(--muted);
+    white-space: nowrap;
   }
-  .led { width: 14px; height: 14px; border-radius: 50%; background: var(--crit); }
+  .led { width: 9px; height: 9px; border-radius: 50%; background: var(--crit); flex-shrink: 0; }
   .led.on { background: #22c55e; }
 
-  /* Two columns: hardware on the left, network on the right */
+  /* MAIN 4:3 GRID */
   .layout {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 16px;
     flex: 1;
-    align-items: start;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 1.05fr 0.95fr;
+    gap: 6px;
   }
+
   .col {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 6px;
     min-width: 0;
+    min-height: 0;
   }
+
+  .col-scroll {
+    overflow-y: auto;
+    padding-right: 2px;
+  }
+  .col-scroll::-webkit-scrollbar { width: 4px; }
+  .col-scroll::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
 
   .box {
     background: var(--box);
     border: 1px solid var(--border);
-    border-radius: 6px;
-    padding: 14px 20px;
+    border-radius: 5px;
+    padding: 8px 10px;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 5px;
+    flex-shrink: 0;
   }
+  .box-grow {
+    flex: 1;
+    min-height: 0;
+  }
+
   .box-head {
     display: flex;
     justify-content: space-between;
     align-items: baseline;
-    gap: 16px;
-    flex-wrap: wrap;
+    gap: 8px;
   }
   .box-title {
-    font-size: 18px;
+    font-size: 13px;
     font-weight: 700;
-    letter-spacing: .08em;
+    letter-spacing: .07em;
     text-transform: uppercase;
+    white-space: nowrap;
   }
   .box-title.cpu { color: var(--cpu); }
   .box-title.ram { color: var(--ram); }
   .box-title.gpu { color: var(--gpu); }
+  .box-title.disk { color: var(--disk); }
   .box-title.net { color: var(--dl); }
   .box-sub {
-    font-size: 16px;
+    font-size: 11px;
     color: var(--muted);
     font-variant-numeric: tabular-nums;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .cpu-name {
-    font-size: 15px;
+    font-size: 11px;
     color: var(--muted);
-    margin-top: -6px;
-    overflow-wrap: anywhere;
+    margin-top: -3px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .value-row {
     display: flex;
     align-items: baseline;
     justify-content: space-between;
-    gap: 12px;
+    gap: 6px;
     font-variant-numeric: tabular-nums;
   }
-  .value { font-size: 44px; font-weight: 700; line-height: 1; }
-  .value small { font-size: 22px; color: var(--muted); font-weight: 500; margin-left: 4px; }
-  .detail { font-size: 17px; color: var(--muted); text-align: right; }
+  .value { font-size: 26px; font-weight: 700; line-height: 1; }
+  .value small { font-size: 13px; color: var(--muted); font-weight: 500; margin-left: 2px; }
+  .detail { font-size: 12px; color: var(--muted); text-align: right; }
   .detail strong { color: var(--text); font-weight: 600; }
 
-  /* Slider (horizontal load bar) */
   .slider {
-    height: 22px;
+    height: 12px;
     background: var(--track);
-    border: 2px solid var(--border);
+    border: 1px solid var(--border);
     overflow: hidden;
+    border-radius: 2px;
   }
   .slider-fill {
     height: 100%;
     width: 0%;
     background: var(--cpu);
-    transition: width .6s ease, background-color .6s ease;
+    transition: width .5s ease, background-color .5s ease;
   }
-  .slider.thin { height: 10px; border-width: 1px; }
-  .slider.net { height: 30px; }
-  .slider-fill.dl { background: var(--dl); }
-  .slider-fill.ul { background: var(--ul); }
+  .slider.thin { height: 6px; }
 
   .sub-title {
-    font-size: 14px;
+    font-size: 10px;
     color: var(--muted);
     letter-spacing: .08em;
     text-transform: uppercase;
   }
   .cores {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-    gap: 8px;
+    grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+    gap: 4px;
   }
   .sub {
     background: var(--sub);
     border: 1px solid var(--border);
     border-radius: 4px;
-    padding: 8px 10px;
+    padding: 4px 6px;
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 3px;
   }
   .sub-head {
     display: flex;
     justify-content: space-between;
     align-items: baseline;
-    font-size: 14px;
+    font-size: 10px;
     color: var(--muted);
   }
   .sub-head strong {
     color: var(--text);
-    font-size: 18px;
+    font-size: 12px;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
   }
 
-  /* Network cards (Download / Upload) */
+  /* SINGLE GPU BOX WITH DYNAMIC INNER GRID */
+  .gpu-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .gpu-item {
+    background: var(--sub);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 6px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+  .gpu-item.span-full {
+    grid-column: 1 / -1;
+  }
+  .gpu-item-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .gpu-item-name {
+    font-weight: 600;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .gpu-meta {
+    display: flex;
+    gap: 8px;
+    font-size: 11px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    flex-shrink: 0;
+  }
+  .gpu-meta strong { color: var(--text); }
+  .gpu-val-sm { font-size: 20px; font-weight: 700; line-height: 1; }
+  .gpu-val-sm small { font-size: 11px; color: var(--muted); font-weight: 500; margin-left: 1px; }
+
+  /* NETWORK */
   .net-cards {
     display: flex;
-    gap: 12px;
+    gap: 6px;
   }
   .net-card {
     flex: 1;
     background: var(--sub);
     border: 1px solid var(--border);
     border-radius: 4px;
-    padding: 12px 16px;
+    padding: 8px 6px;
     text-align: center;
   }
   .net-card .label {
-    font-size: 13px;
+    font-size: 10px;
     color: var(--muted);
     letter-spacing: .1em;
     text-transform: uppercase;
   }
   .net-card .num {
-    font-size: 44px;
+    font-size: 28px;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
-    margin-top: 4px;
+    margin-top: 2px;
+    line-height: 1.05;
   }
-  .net-card .unit { font-size: 15px; color: var(--muted); margin-left: 4px; }
+  .net-card .unit { font-size: 11px; color: var(--muted); margin-left: 2px; }
   .net-card.dl .num { color: var(--dl); }
   .net-card.ul .num { color: var(--ul); }
 
-  .bar-head {
-    display: flex;
-    justify-content: space-between;
-    font-size: 14px;
-    color: var(--muted);
-    margin-bottom: 4px;
-    font-variant-numeric: tabular-nums;
+  .chart-box {
+    flex: 0.9;
+    min-height: 130px;
   }
-
   .chart-wrap {
+    flex: 1;
+    min-height: 0;
     background: var(--sub);
     border: 1px solid var(--border);
     border-radius: 4px;
-    padding: 10px;
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
   }
-  canvas { width: 100%; height: 200px; display: block; }
+  .canvas-holder {
+    flex: 1;
+    min-height: 0;
+    position: relative;
+  }
+  canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
   .legend {
     display: flex;
-    gap: 18px;
+    gap: 14px;
     justify-content: center;
-    font-size: 14px;
+    font-size: 11px;
     color: var(--muted);
-    margin-top: 8px;
+    margin-top: 4px;
+    flex-shrink: 0;
   }
   .dot {
     display: inline-block;
-    width: 10px;
-    height: 10px;
+    width: 8px;
+    height: 8px;
     border-radius: 50%;
-    margin-right: 6px;
+    margin-right: 4px;
     vertical-align: middle;
   }
 
+  /* STORAGE (right column bottom) */
+  #disk-list {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    overflow-y: auto;
+  }
+  #disk-list::-webkit-scrollbar { width: 4px; }
+  #disk-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+  /* FOOTER */
   footer {
-    font-size: 14px;
+    flex-shrink: 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
     color: var(--muted);
-    text-align: right;
     font-variant-numeric: tabular-nums;
   }
-
-  /* Language selector, fixed bottom-left */
-  .lang-picker {
-    position: fixed;
-    left: 14px;
-    bottom: 14px;
-    z-index: 100;
+  .footer-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
   }
   .lang-picker select {
     background: var(--box);
     color: var(--text);
     border: 1px solid var(--border);
     border-radius: 4px;
-    padding: 6px 10px;
-    font-size: 14px;
+    padding: 2px 5px;
+    font-size: 11px;
     font-family: inherit;
     cursor: pointer;
   }
   .lang-picker select:focus { outline: 1px solid var(--cpu); }
-
-  @media (max-width: 900px) {
-    .layout { grid-template-columns: 1fr; }
-  }
-  @media (max-width: 520px) {
-    body { padding: 12px 12px 64px; }
-    .value, .net-card .num { font-size: 36px; }
-  }
 </style>
 </head>
 <body>
 
 <header>
   <h1>
-    <a href="https://github://RamazanMuslu/SystemMonitor" style="text-decoration: none; color: white;" data-i18n="title"></a>
-    <b style='font-size: 15px;'>By <a style="color: #6ca1e2; text-decoration: none;" href="https://github://RamazanMuslu/">RamazanMuslu</a></b>
+    <a href="https://github.com/RamazanMuslu/SystemMonitor" style="text-decoration: none; color: white;" data-i18n="title"></a>
+    <b style="font-size: 11px; font-weight: 500; margin-left: 4px;">By <a style="color: #6ca1e2; text-decoration: none;" href="https://github.com/RamazanMuslu/">RamazanMuslu</a></b>
   </h1>
   <div class="status">
     <span class="led" id="led"></span>
@@ -285,11 +377,11 @@
 
 <main class="layout">
 
-  <!-- LEFT: Hardware -->
-  <div class="col">
+  <!-- LEFT: CPU, RAM, GPU -->
+  <div class="col col-scroll">
     <section class="box">
       <div class="box-head">
-        <span class="box-title cpu" data-i18n="cpuTitle">Processor (CPU)</span>
+        <span class="box-title cpu" data-i18n="cpuTitle">CPU</span>
         <span class="box-sub" id="cpu-count">—</span>
       </div>
       <div class="cpu-name" id="cpu-name">—</div>
@@ -303,7 +395,7 @@
 
     <section class="box">
       <div class="box-head">
-        <span class="box-title ram" data-i18n="ramTitle">Memory (RAM)</span>
+        <span class="box-title ram" data-i18n="ramTitle">RAM</span>
         <span class="box-sub" id="ram-total">—</span>
       </div>
       <div class="value-row">
@@ -311,35 +403,32 @@
         <div class="detail"><strong id="ram-used">--</strong> / <span id="ram-total2">--</span> GB</div>
       </div>
       <div class="slider"><div class="slider-fill" id="ram-bar" style="background:var(--ram)"></div></div>
+      <div class="sub" id="swap-wrap" style="display:none">
+        <div class="sub-head">
+          <span data-i18n="swap">Swap</span>
+          <strong><span id="swap-val">--</span>%</strong>
+        </div>
+        <div class="slider thin"><div class="slider-fill" id="swap-bar" style="background:var(--ram)"></div></div>
+        <div class="detail" style="text-align:left; font-size:10px"><strong id="swap-used">--</strong> / <span id="swap-total">--</span> <span data-i18n="gbInUse">GB used</span></div>
+      </div>
     </section>
 
-    <section class="box" id="gpu-card">
+    <!-- Single GPU Card containing dynamic grid -->
+    <section class="box" id="gpu-card" style="display:none">
       <div class="box-head">
-        <span class="box-title gpu" data-i18n="gpuTitle">Graphics Card (GPU)</span>
-        <span class="box-sub" id="gpu-name">—</span>
+        <span class="box-title gpu" data-i18n="gpuTitle">GPU</span>
+        <span class="box-sub" id="gpu-count">—</span>
       </div>
-      <div class="value-row">
-        <div class="value"><span id="gpu-val">--</span><small>%</small></div>
-      </div>
-      <div class="slider"><div class="slider-fill" id="gpu-bar" style="background:var(--gpu)"></div></div>
-
-      <div class="sub">
-        <div class="sub-head">
-          <span data-i18n="vram">VRAM</span>
-          <strong><span id="vram-val">--</span>%</strong>
-        </div>
-        <div class="slider thin"><div class="slider-fill" id="vram-bar" style="background:var(--gpu)"></div></div>
-        <div class="detail" style="text-align:left"><strong id="vram-used">--</strong> / <span id="vram-total">--</span> <span data-i18n="gbInUse">GB in use</span></div>
-      </div>
+      <div class="gpu-grid" id="gpu-grid"></div>
     </section>
   </div>
 
-  <!-- RIGHT: Network -->
+  <!-- RIGHT: Network + Chart + Storage -->
   <div class="col">
     <section class="box">
       <div class="box-head">
-        <span class="box-title net" data-i18n="netTitle">Network Speed</span>
-        <span class="box-sub">0–1000 Mbps</span>
+        <span class="box-title net" data-i18n="netTitle">Network</span>
+        <span class="box-sub" id="net-scale">Auto-scale</span>
       </div>
       <div class="net-cards">
         <div class="net-card dl">
@@ -353,55 +442,61 @@
       </div>
     </section>
 
-    <section class="box">
-      <div class="bar-head"><span data-i18n="download">Download</span><span id="dl-pct">%0</span></div>
-      <div class="slider net"><div class="slider-fill dl" id="dl-bar"></div></div>
-      <div class="bar-head" style="margin-top:6px"><span data-i18n="upload">Upload</span><span id="ul-pct">%0</span></div>
-      <div class="slider net"><div class="slider-fill ul" id="ul-bar"></div></div>
-    </section>
-
-    <section class="box">
+    <section class="box chart-box">
       <div class="chart-wrap">
-        <canvas id="chart"></canvas>
+        <div class="canvas-holder">
+          <canvas id="chart"></canvas>
+        </div>
         <div class="legend">
           <span><span class="dot" style="background:var(--dl)"></span><span data-i18n="legendDl">Download (Mbps)</span></span>
           <span><span class="dot" style="background:var(--ul)"></span><span data-i18n="legendUl">Upload (Mbps)</span></span>
         </div>
       </div>
     </section>
+
+    <!-- Storage (from storages.yaml) -->
+    <section class="box box-grow" id="disk-card" style="display:none">
+      <div class="box-head">
+        <span class="box-title disk" data-i18n="diskTitle">Storage</span>
+        <span class="box-sub" id="disk-count">—</span>
+      </div>
+      <div id="disk-list"></div>
+    </section>
   </div>
 
 </main>
 
-<footer id="updated" data-i18n="lastData">Last data: —</footer>
+<footer>
+  <div class="footer-left">
+    <div class="lang-picker">
+      <select id="lang-select" aria-label="Language"></select>
+    </div>
+    <span id="sys-meta">—</span>
+  </div>
+  <span id="updated" data-i18n="lastData">Last: —</span>
+</footer>
 
-<!-- Language picker (bottom-left) -->
-<div class="lang-picker">
-  <select id="lang-select" aria-label="Language"></select>
-</div>
-
-<!-- Monitor logic: data, rendering, websocket -->
 <script>
+  const UI_SCALE = 1.5; // <--- Buradan tek sayıyla tüm arayüzü büyüt / küçült (örn: 1.0, 1.15, 1.25, 0.9)
+  document.documentElement.style.setProperty("--scale", UI_SCALE);
+
   const STALE_MS = 5000;
-  const MAX = 1000;        // Network chart and bars scale: 0–1000 Mbps
-  const HISTORY = 60;      // Number of samples kept for the chart
+  const HISTORY = 60;
 
   let lastDataAt = 0;
   let coresBuilt = 0;
   let coreIds = [];
   let lastCpuCount = 0;
   let lastRamTotal = null;
+  let lastGpuCount = 0;
+  let lastDiskCount = 0;
   let lastStatusKey = "connecting";
 
   const $ = (id) => document.getElementById(id);
   const num = (v) => (typeof v === "number" && isFinite(v)) ? v : 0;
   const clamp = (v) => Math.max(0, Math.min(v, 100));
-
-  // Translation lookup. Falls back to the key itself if the i18n block is not ready.
   const tt = (key) => (window.i18n ? window.i18n.t(key) : key);
   const currentLocale = () => (window.i18n ? window.i18n.locale : "en-US");
-
-  /* ================= STATUS & LABELS ================= */
 
   function setStatus(key) {
     lastStatusKey = key;
@@ -411,6 +506,14 @@
   function updateCpuCount() {
     const label = tt("coreCount");
     $("cpu-count").textContent = lastCpuCount ? lastCpuCount + " " + label : "— " + label;
+  }
+
+  function updateGpuCount() {
+    $("gpu-count").textContent = lastGpuCount ? lastGpuCount + " GPU" : "—";
+  }
+
+  function updateDiskCount() {
+    $("disk-count").textContent = lastDiskCount ? lastDiskCount + " " + tt("diskCount") : "—";
   }
 
   function updateRamTotal() {
@@ -426,9 +529,15 @@
     $("updated").textContent = tt("lastData") + " " + time;
   }
 
-  /* ================= HARDWARE ================= */
+  function formatUptime(secs) {
+    const d = Math.floor(secs / 86400);
+    const h = Math.floor((secs % 86400) / 3600);
+    const m = Math.floor((secs % 3600) / 60);
+    if (d > 0) return `${d}d ${h}h ${m}m`;
+    if (h > 0) return `${h}h ${m}m`;
+    return `${m}m`;
+  }
 
-  // Threshold colors: 60% yellow, 85% red
   function barColor(p, base) {
     if (p >= 85) return "var(--crit)";
     if (p >= 60) return "var(--warn)";
@@ -463,14 +572,114 @@
     cores.forEach((c, i) => {
       const p = clamp(num(c.usage));
       const box = boxes[i];
-      box.querySelector(".core-name").textContent = tt("core") + " " + coreIds[i];
-      box.querySelector(".core-val").innerHTML =
-        p.toFixed(1) + "<span style='font-size:14px;color:var(--muted)'>%</span>";
+      box.querySelector(".core-name").textContent = "C" + coreIds[i];
+      box.querySelector(".core-val").textContent = p.toFixed(0) + "%";
       setSlider(box.querySelector(".core-fill"), p, "var(--cpu)");
     });
 
     lastCpuCount = cores.length;
     updateCpuCount();
+  }
+
+  function renderGpus(gpus) {
+    const card = $("gpu-card");
+    const grid = $("gpu-grid");
+
+    if (!Array.isArray(gpus) || gpus.length === 0) {
+      card.style.display = "none";
+      grid.innerHTML = "";
+      lastGpuCount = 0;
+      return;
+    }
+
+    card.style.display = "";
+    lastGpuCount = gpus.length;
+    updateGpuCount();
+
+    const isOdd = gpus.length % 2 === 1;
+
+    if (grid.children.length !== gpus.length) {
+      grid.innerHTML = gpus.map((g, i) => {
+        const spanFull = isOdd && i === gpus.length - 1;
+        return `
+          <div class="gpu-item ${spanFull ? "span-full" : ""}">
+            <div class="gpu-item-head">
+              <span class="gpu-item-name gpu-name">—</span>
+              <div class="gpu-meta">
+                <span class="gpu-temp"></span>
+                <span class="gpu-power"></span>
+              </div>
+            </div>
+            <div class="value-row">
+              <div class="gpu-val-sm"><span class="gpu-val">--</span><small>%</small></div>
+              <div class="detail" style="font-size:10px">
+                <span class="vram-text">-- / -- GB</span>
+              </div>
+            </div>
+            <div class="slider thin"><div class="slider-fill gpu-bar" style="background:var(--gpu)"></div></div>
+            <div class="sub-head" style="margin-top:1px">
+              <span>${tt("vram")}</span>
+              <strong><span class="vram-val">--</span>%</strong>
+            </div>
+            <div class="slider thin"><div class="slider-fill vram-bar" style="background:var(--gpu)"></div></div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    gpus.forEach((gpu, i) => {
+      const item = grid.children[i];
+      const gpuP = clamp(num(gpu.usage_percent));
+      item.querySelector(".gpu-name").textContent = `#${gpu.index ?? i} ${gpu.name || "GPU"}`;
+      item.querySelector(".gpu-val").textContent = gpuP.toFixed(1);
+      setSlider(item.querySelector(".gpu-bar"), gpuP, "var(--gpu)");
+
+      const tempEl = item.querySelector(".gpu-temp");
+      tempEl.innerHTML = typeof gpu.temp_c === "number" ? `<strong>${gpu.temp_c.toFixed(0)}°C</strong>` : "";
+      const pwrEl = item.querySelector(".gpu-power");
+      pwrEl.innerHTML = typeof gpu.power_w === "number" ? `<strong>${gpu.power_w.toFixed(0)}W</strong>` : "";
+
+      const totalMb = num(gpu.total_vram_mb);
+      const usedMb = num(gpu.used_vram_mb);
+      const vramP = totalMb > 0 ? clamp((usedMb / totalMb) * 100) : 0;
+      item.querySelector(".vram-val").textContent = vramP.toFixed(1);
+      item.querySelector(".vram-text").textContent = `${(usedMb / 1024).toFixed(1)} / ${(totalMb / 1024).toFixed(1)} GB`;
+      setSlider(item.querySelector(".vram-bar"), vramP, "var(--gpu)");
+    });
+  }
+
+  function renderDisks(disks) {
+    const card = $("disk-card");
+    const list = $("disk-list");
+
+    if (!Array.isArray(disks) || disks.length === 0) {
+      card.style.display = "none";
+      list.innerHTML = "";
+      lastDiskCount = 0;
+      return;
+    }
+
+    card.style.display = "";
+    lastDiskCount = disks.length;
+    updateDiskCount();
+
+    list.innerHTML = disks.map((d) => {
+      const p = clamp(num(d.usage_percent));
+      return `
+        <div class="sub">
+          <div class="sub-head">
+            <span style="color:var(--text); font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${d.mount_point}</span>
+            <strong>${p.toFixed(1)}%</strong>
+          </div>
+          <div class="slider thin">
+            <div class="slider-fill" style="width:${p}%; background:${barColor(p, "var(--disk)")}"></div>
+          </div>
+          <div class="detail" style="text-align:left; font-size:10px">
+            <strong>${num(d.used_gb).toFixed(1)}</strong> / ${num(d.total_gb).toFixed(1)} ${tt("gbInUse")}
+          </div>
+        </div>
+      `;
+    }).join("");
   }
 
   function renderHw(d) {
@@ -490,32 +699,29 @@
     updateRamTotal();
     setSlider($("ram-bar"), ramP, "var(--ram)");
 
-    // GPU card is hidden when no supported GPU is reported
-    const gpu = d.gpu || {};
-    const gpuCard = $("gpu-card");
-    const hasGpu = !!gpu.name && num(gpu.total_vram_mb) > 0;
+    const swapTotal = num(ram.swap_total_gb);
+    if (swapTotal > 0) {
+      $("swap-wrap").style.display = "";
+      const swapP = clamp(num(ram.swap_percent));
+      $("swap-val").textContent = swapP.toFixed(1);
+      $("swap-used").textContent = num(ram.swap_used_gb).toFixed(1);
+      $("swap-total").textContent = swapTotal.toFixed(1);
+      setSlider($("swap-bar"), swapP, "var(--ram)");
+    } else {
+      $("swap-wrap").style.display = "none";
+    }
 
-    gpuCard.style.display = hasGpu ? "" : "none";
+    renderGpus(d.gpus || []);
+    renderDisks(d.disks || []);
 
-    if (hasGpu) {
-      const gpuP = clamp(num(gpu.usage_percent));
-      $("gpu-name").textContent = gpu.name;
-      $("gpu-val").textContent = gpuP.toFixed(1);
-      setSlider($("gpu-bar"), gpuP, "var(--gpu)");
-
-      const totalMb = num(gpu.total_vram_mb);
-      const usedMb = num(gpu.used_vram_mb);
-      const vramP = clamp((usedMb / totalMb) * 100);
-      $("vram-val").textContent = vramP.toFixed(1);
-      $("vram-used").textContent = (usedMb / 1024).toFixed(2);
-      $("vram-total").textContent = (totalMb / 1024).toFixed(2);
-      setSlider($("vram-bar"), vramP, "var(--gpu)");
+    if (d.meta) {
+      $("sys-meta").textContent =
+        `${tt("uptime")}: ${formatUptime(num(d.meta.uptime_secs))}  |  Load: ${num(d.meta.load_1).toFixed(2)} ${num(d.meta.load_5).toFixed(2)} ${num(d.meta.load_15).toFixed(2)}`;
     }
   }
 
-  /* ================= NETWORK ================= */
+  /* ================= NETWORK (Auto-scale) ================= */
 
-  // Target values from the server and the displayed values that animate toward them
   let tDl = 0, tUl = 0, cDl = 0, cUl = 0;
   const dlHist = [], ulHist = [];
 
@@ -528,10 +734,13 @@
     if (ulHist.length > HISTORY) ulHist.shift();
   }
 
-  function netBar(fill, pctEl, v) {
-    const p = Math.max(0, Math.min(v / MAX * 100, 100));
-    fill.style.width = p + "%";
-    pctEl.textContent = "%" + p.toFixed(1);
+  function calcChartMax() {
+    const peak = Math.max(10, ...dlHist, ...ulHist);
+    if (peak <= 10) return 10;
+    if (peak <= 50) return Math.ceil(peak / 10) * 10;
+    if (peak <= 200) return Math.ceil(peak / 50) * 50;
+    if (peak <= 1000) return Math.ceil(peak / 250) * 250;
+    return Math.ceil(peak / 500) * 500;
   }
 
   const canvas = $("chart");
@@ -539,27 +748,37 @@
 
   function resizeCanvas() {
     const dpr = window.devicePixelRatio || 1;
-    const rect = canvas.getBoundingClientRect();
-    canvas.width = rect.width * dpr;
-    canvas.height = rect.height * dpr;
+    const holder = canvas.parentElement;
+    const w = holder.clientWidth;
+    const h = holder.clientHeight;
+    if (!w || !h) return;
+    canvas.width = Math.max(1, Math.round(w * dpr));
+    canvas.height = Math.max(1, Math.round(h * dpr));
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
   function drawChart() {
-    const w = canvas.getBoundingClientRect().width;
-    const h = canvas.getBoundingClientRect().height;
+    const holder = canvas.parentElement;
+    const w = holder.clientWidth;
+    const h = holder.clientHeight;
     if (!w || !h) return;
-    const padL = 44, padR = 10, padT = 10, padB = 22;
+
+    const maxVal = calcChartMax();
+    $("net-scale").textContent = `0–${maxVal} Mbps`;
+
+    const padL = 40, padR = 6, padT = 6, padB = 12;
     const plotW = w - padL - padR;
     const plotH = h - padT - padB;
 
     ctx.clearRect(0, 0, w, h);
 
-    ctx.font = "11px system-ui, sans-serif";
+    ctx.font = "10px system-ui, sans-serif";
     ctx.textAlign = "right";
     ctx.textBaseline = "middle";
-    for (let v = 0; v <= MAX; v += 250) {
-      const y = padT + plotH - (v / MAX) * plotH;
+    const steps = 4;
+    for (let i = 0; i <= steps; i++) {
+      const v = (maxVal / steps) * i;
+      const y = padT + plotH - (v / maxVal) * plotH;
       ctx.strokeStyle = "#1f2a37";
       ctx.lineWidth = 1;
       ctx.beginPath();
@@ -567,7 +786,7 @@
       ctx.lineTo(w - padR, y);
       ctx.stroke();
       ctx.fillStyle = "#7d8896";
-      ctx.fillText(v + "", padL - 8, y);
+      ctx.fillText(Math.round(v) + "", padL - 5, y);
     }
 
     const step = plotW / (HISTORY - 1);
@@ -577,7 +796,7 @@
       if (data.length < 2) return;
       const pts = data.map((v, i) => ({
         x: padL + (offset + i) * step,
-        y: padT + plotH - (Math.min(v, MAX) / MAX) * plotH
+        y: padT + plotH - (Math.min(v, maxVal) / maxVal) * plotH
       }));
       ctx.beginPath();
       ctx.moveTo(pts[0].x, padT + plotH);
@@ -598,11 +817,18 @@
     drawSeries(dlHist, "#22d3ee", "rgba(34,211,238,0.12)");
     drawSeries(ulHist, "#f97316", "rgba(249,115,22,0.12)");
   }
-
-  // Ease network values toward the target on each animation frame
+  
   function frame() {
-    // Schedule the next frame first, so an error below cannot stop the loop
     requestAnimationFrame(frame);
+
+    const _dpr = window.devicePixelRatio || 1;
+    const _holder = canvas.parentElement;
+    if (
+      canvas.width !== Math.max(1, Math.round(_holder.clientWidth * _dpr)) ||
+      canvas.height !== Math.max(1, Math.round(_holder.clientHeight * _dpr))
+    ) {
+      resizeCanvas();
+    }
 
     const EASE = 0.12;
     cDl += (tDl - cDl) * EASE;
@@ -612,8 +838,6 @@
 
     $("dl").textContent = cDl.toFixed(2);
     $("ul").textContent = cUl.toFixed(2);
-    netBar($("dl-bar"), $("dl-pct"), cDl);
-    netBar($("ul-bar"), $("ul-pct"), cUl);
 
     if (dlHist.length) {
       dlHist[dlHist.length - 1] = cDl;
@@ -631,7 +855,7 @@
   resizeCanvas();
   requestAnimationFrame(frame);
 
-  /* ================= WEBSOCKET (single connection) ================= */
+  /* ================= WEBSOCKET ================= */
 
   function setOnline(on) {
     $("led").classList.toggle("on", on);
@@ -639,7 +863,8 @@
 
   let ws;
   function connect() {
-    ws = new WebSocket("ws://" + window.location.host + "/ws");
+    const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+    ws = new WebSocket(proto + "//" + window.location.host + "/ws");
 
     ws.onopen = () => setStatus("connected");
 
@@ -652,7 +877,6 @@
         return;
       }
 
-      // Each section is isolated so one failure cannot block the others
       try { renderHw(d); } catch (e) { console.error("Hardware render failed:", e); }
       try { renderNet(d); } catch (e) { console.error("Network render failed:", e); }
 
@@ -671,7 +895,6 @@
     ws.onerror = () => ws.close();
   }
 
-  // Turn off the indicator if data stops arriving
   setInterval(() => {
     if (lastDataAt && Date.now() - lastDataAt > STALE_MS) {
       setOnline(false);
@@ -679,13 +902,11 @@
     }
   }, 1000);
 
-  // Called by the language block whenever the language changes
   window.onLangChange = function () {
-    document.querySelectorAll("#cores .core-name").forEach((el, i) => {
-      el.textContent = tt("core") + " " + coreIds[i];
-    });
     updateCpuCount();
     updateRamTotal();
+    updateGpuCount();
+    updateDiskCount();
     updateFooter();
     setStatus(lastStatusKey);
   };
@@ -693,14 +914,12 @@
   connect();
 </script>
 
-<!-- Language support (separate block) -->
 <script>
   const LANGS = {
     en: {
       flag: "🇬🇧",
       native: "English",
       locale: "en-US",
-      names: { en: "English", tr: "Turkish" },
       strings: {
         title: "System Monitor",
         connecting: "Connecting...",
@@ -708,76 +927,74 @@
         live: "Live",
         reconnecting: "Connection lost, retrying...",
         stale: "Data delayed",
-        cpuTitle: "Processor (CPU)",
-        ramTitle: "Memory (RAM)",
-        gpuTitle: "Graphics Card (GPU)",
-        netTitle: "Network Speed",
+        cpuTitle: "CPU",
+        ramTitle: "RAM",
+        gpuTitle: "GPU",
+        diskTitle: "Storage",
+        netTitle: "Network",
         cores: "Cores",
-        core: "Core",
         coreCount: "cores",
+        diskCount: "disks",
         gbTotal: "GB total",
-        gbInUse: "GB in use",
+        gbInUse: "GB used",
+        swap: "Swap",
         vram: "VRAM",
         download: "Download",
         upload: "Upload",
         legendDl: "Download (Mbps)",
         legendUl: "Upload (Mbps)",
-        lastData: "Last data:"
+        uptime: "Uptime",
+        lastData: "Last:"
       }
     },
     tr: {
       flag: "🇹🇷",
       native: "Türkçe",
       locale: "tr-TR",
-      names: { en: "İngilizce", tr: "Türkçe" },
       strings: {
         title: "Sistem Monitörü",
         connecting: "Bağlanıyor...",
         connected: "Bağlı",
         live: "Canlı",
-        reconnecting: "Bağlantı koptu, yeniden deneniyor...",
+        reconnecting: "Bağlantı koptu...",
         stale: "Veri gecikti",
-        cpuTitle: "İşlemci (CPU)",
-        ramTitle: "Bellek (RAM)",
-        gpuTitle: "Ekran Kartı (GPU)",
-        netTitle: "Ağ Hızı",
+        cpuTitle: "CPU",
+        ramTitle: "RAM",
+        gpuTitle: "GPU",
+        diskTitle: "Depolama",
+        netTitle: "Ağ",
         cores: "Çekirdekler",
-        core: "Çekirdek",
         coreCount: "çekirdek",
+        diskCount: "disk",
         gbTotal: "GB toplam",
-        gbInUse: "GB kullanılıyor",
+        gbInUse: "GB kullanım",
+        swap: "Swap",
         vram: "VRAM",
         download: "İndirme",
         upload: "Yükleme",
         legendDl: "İndirme (Mbps)",
         legendUl: "Yükleme (Mbps)",
-        lastData: "Son veri:"
+        uptime: "Süre",
+        lastData: "Son:"
       }
     }
   };
 
   const i18n = {
     current: "en",
-
-    get locale() {
-      return LANGS[this.current].locale;
-    },
-
+    get locale() { return LANGS[this.current].locale; },
     t(key) {
       const s = LANGS[this.current].strings;
       return s[key] ?? LANGS.en.strings[key] ?? key;
     },
-
     set(code) {
       if (!LANGS[code]) return;
       this.current = code;
       document.documentElement.lang = code;
       document.title = this.t("title");
-
       document.querySelectorAll("[data-i18n]").forEach((el) => {
         el.textContent = this.t(el.getAttribute("data-i18n"));
       });
-
       buildPicker();
       if (window.onLangChange) window.onLangChange();
     }
@@ -785,20 +1002,16 @@
 
   window.i18n = i18n;
 
-  // Each option: "flag | name in current language | (name in its own language)"
   function buildPicker() {
     const select = document.getElementById("lang-select");
     const cur = i18n.current;
     select.innerHTML = "";
-
     Object.keys(LANGS).forEach((code) => {
       const opt = document.createElement("option");
       opt.value = code;
-      opt.textContent =
-        LANGS[code].flag + " | " + LANGS[cur].names[code] + " | (" + LANGS[code].native + ")";
+      opt.textContent = LANGS[code].flag + " " + LANGS[code].native;
       select.appendChild(opt);
     });
-
     select.value = cur;
   }
 

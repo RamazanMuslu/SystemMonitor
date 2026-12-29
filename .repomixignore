@@ -1,0 +1,7 @@
+README.md
+install-service.sh
+finish-upgrade.sh
+LICENSE.md
+remove-service.sh
+.repomixignore
+.gitignore
